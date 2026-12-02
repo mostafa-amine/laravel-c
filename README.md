@@ -38,6 +38,20 @@ static void show_post(Request *req, Response *res) {
 }
 ```
 
+Models describe a table once; `MODEL()` writes the struct and the code to load and save it:
+
+```c
+#define Post_FIELDS(X) X(INT, id) X(INT, user_id) X(TEXT, title) X(TEXT, body)
+MODEL(Post, posts)
+
+Post *post = Post_find(db, 1);             // NULL when there's no such row
+text_set(&post->title, "New title");
+Post_save(db, post);                       // UPDATE (or INSERT when id is 0)
+PostList mine = model_where(Post, db, "user_id = ? ORDER BY id DESC", user_id);
+```
+
+A misspelled field (`post->titel`) stops the build instead of showing a blank page.
+
 Views use Blade-like tags: `{{ value }}` (made safe for HTML), `{!! value !!}` (as-is),
 `@include(partials/header)` and `@if(value) ... @else ... @endif`.
 
@@ -51,5 +65,7 @@ Views use Blade-like tags: `{{ value }}` (made safe for HTML), `{!! value !!}` (
 6. [x] Save and read data (SQLite, with migrations)
 7. [x] Log in (hashed passwords, sessions)
 
-Next ideas: loops in views, serving files (CSS, images), more than one visitor at a time,
-form protection tokens (CSRF), and the "magic" layer (models from structs).
+8. [x] Models: find, all, where, save, delete
+
+Next ideas: links between models (`post->author`), loops in views, serving files (CSS, images),
+more than one visitor at a time, and form protection tokens (CSRF).

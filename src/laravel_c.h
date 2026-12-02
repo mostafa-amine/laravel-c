@@ -3,6 +3,7 @@
 #define LARAVEL_C_H
 
 #include <stddef.h>
+#include <stdlib.h>
 
 #define LC_MAX_PARAMS     8
 #define LC_MAX_SEGMENTS   16
@@ -138,6 +139,125 @@ const char *rows_get(const Rows *rows, int row, const char *col);  // NULL if ab
 void rows_free(Rows *rows);
 
 extern const char DB_END[];  // marks the end of the values; you don't pass it yourself
+
+// ---- Models ----------------------------------------------------------------
+//
+// Describe a table once, and MODEL() writes the struct and the code to load and
+// save it. Every model needs an INT id. Field types: INT (long long), TEXT (char *).
+//
+//   #define Post_FIELDS(X) X(INT, id) X(INT, user_id) X(TEXT, title)
+//   MODEL(Post, posts)
+//
+// This gives you:
+//   Post *Post_find(db, id)          one row by id, or NULL; free with Post_free
+//   PostList Post_all(db)            every row, oldest first
+//   model_where(Post, db, "user_id = ? ORDER BY id DESC", user_id)
+//   Post *Post_new()                 an empty one, not saved yet
+//   Post_save(db, post)              adds it (id 0) or updates it; 0 on success
+//   Post_delete(db, post)            0 on success
+//   Post_free(post), Post_free_list(&list)
+//
+// TEXT fields belong to the model: change them with text_set(&post->title, "...").
+
+void text_set(char **field, const char *value);  // replaces the text with a copy
+
+#define model_where(Name, db, where, ...) \
+    Name##_where_args(db, where, (const char *[]){__VA_ARGS__ __VA_OPT__(,) DB_END})
+
+// What each field type becomes in C, and how it moves to and from the database.
+#define MODEL_CTYPE_INT  long long
+#define MODEL_CTYPE_TEXT char *
+void model_load_INT(long long *field, const char *cell);
+void model_load_TEXT(char **field, const char *cell);
+const char *model_dump_INT(long long value, char space[32]);
+const char *model_dump_TEXT(const char *value, char space[32]);
+void model_free_INT(long long *field);
+void model_free_TEXT(char **field);
+
+// Shared code the generated functions call.
+Rows *model_select(Db *db, const char *table, const char *const names[], int count,
+                   const char *where, const char *args[]);
+int model_save(Db *db, const char *table, const char *const names[], const char *values[],
+               int count, long long *id);
+int model_delete(Db *db, const char *table, long long id);
+
+// One line per field, for each job MODEL() does.
+#define MODEL_MEMBER_(type, name) MODEL_CTYPE_##type name;
+#define MODEL_COUNT_(type, name)  + 1
+#define MODEL_NAME_(type, name)   #name,
+#define MODEL_LOAD_(type, name)   model_load_##type(&item->name, row[k++]);
+#define MODEL_DUMP_(type, name)   values[k] = model_dump_##type(item->name, space[k]); k++;
+#define MODEL_FREE_(type, name)   model_free_##type(&item->name);
+
+#define MODEL(Name, table)                                                               \
+    typedef struct Name { Name##_FIELDS(MODEL_MEMBER_) } Name;                           \
+    typedef struct { Name *items; int count; } Name##List;                               \
+    enum { Name##_FIELD_COUNT = 0 Name##_FIELDS(MODEL_COUNT_) };                         \
+    static const char *const Name##_names[] = { Name##_FIELDS(MODEL_NAME_) };            \
+                                                                                         \
+    [[maybe_unused]] static Name *Name##_new(void) {                                     \
+        Name *item = calloc(1, sizeof *item);                                            \
+        if (!item) abort();                                                              \
+        return item;                                                                     \
+    }                                                                                    \
+    [[maybe_unused]] static void Name##_clear(Name *item) { Name##_FIELDS(MODEL_FREE_) } \
+    [[maybe_unused]] static void Name##_free(Name *item) {                               \
+        if (!item) return;                                                               \
+        Name##_clear(item);                                                              \
+        free(item);                                                                      \
+    }                                                                                    \
+    [[maybe_unused]] static void Name##_free_list(Name##List *list) {                    \
+        for (int i = 0; i < list->count; i++) Name##_clear(&list->items[i]);             \
+        free(list->items);                                                               \
+        *list = (Name##List){0};                                                         \
+    }                                                                                    \
+    [[maybe_unused]] static Name##List Name##_where_args(Db *db, const char *where,      \
+                                                          const char *args[]) {           \
+        Name##List list = {0};                                                           \
+        Rows *rows = model_select(db, #table, Name##_names, Name##_FIELD_COUNT, where, args); \
+        if (!rows) return list;                                                          \
+        list.items = calloc((size_t)rows->count + 1, sizeof(Name));                      \
+        if (!list.items) abort();                                                        \
+        for (int i = 0; i < rows->count; i++) {                                          \
+            Name *item = &list.items[i];                                                 \
+            char **row = &rows->cells[i * rows->cols];                                   \
+            int k = 0;                                                                   \
+            Name##_FIELDS(MODEL_LOAD_)                                                   \
+        }                                                                                \
+        list.count = rows->count;                                                        \
+        rows_free(rows);                                                                 \
+        return list;                                                                     \
+    }                                                                                    \
+    [[maybe_unused]] static Name##List Name##_all(Db *db) {                              \
+        return Name##_where_args(db, NULL, (const char *[]){DB_END});                    \
+    }                                                                                    \
+    [[maybe_unused]] static Name *Name##_find(Db *db, long long id) {                    \
+        char text[32];                                                                   \
+        Name##List list = Name##_where_args(db, "id = ?",                                \
+                                            (const char *[]){model_dump_INT(id, text), DB_END}); \
+        Name *found = NULL;                                                              \
+        if (list.count > 0) {                                                            \
+            found = Name##_new();                                                        \
+            *found = list.items[0];  /* moves the fields; nothing to free twice */       \
+            list.items[0] = (Name){0};                                                   \
+        }                                                                                \
+        Name##_free_list(&list);                                                         \
+        return found;                                                                    \
+    }                                                                                    \
+    [[maybe_unused]] static int Name##_save(Db *db, Name *item) {                        \
+        const char *values[Name##_FIELD_COUNT];                                          \
+        char space[Name##_FIELD_COUNT][32];                                              \
+        int k = 0;                                                                       \
+        Name##_FIELDS(MODEL_DUMP_)                                                       \
+        long long id = item->id;                                                         \
+        if (model_save(db, #table, Name##_names, values, Name##_FIELD_COUNT, &id) != 0)  \
+            return -1;                                                                   \
+        item->id = id;                                                                   \
+        return 0;                                                                        \
+    }                                                                                    \
+    [[maybe_unused]] static int Name##_delete(Db *db, Name *item) {                      \
+        return model_delete(db, #table, item->id);                                       \
+    }
 
 // ---- Login -----------------------------------------------------------------
 

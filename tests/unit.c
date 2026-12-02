@@ -422,6 +422,119 @@ static void migrations_run_once(void) {
     CHECK(system(command) == 0);
 }
 
+// ---- Models ------------------------------------------------------------------
+
+#define Note_FIELDS(X) X(INT, id) X(INT, stars) X(TEXT, title) X(TEXT, body)
+MODEL(Note, notes)
+
+static Db *model_db(void) {
+    Db *db = db_open(":memory:");
+    db_run(db, "CREATE TABLE notes (id INTEGER PRIMARY KEY, stars INTEGER, title TEXT, body TEXT, "
+               "created_at INTEGER NOT NULL DEFAULT (unixepoch()))");
+    return db;
+}
+
+static void models_save_and_find(void) {
+    Db *db = model_db();
+    Note *note = Note_new();
+    note->stars = 5;
+    text_set(&note->title, "First");
+    CHECK(note->id == 0);
+    CHECK(Note_save(db, note) == 0);
+    CHECK(note->id == 1);  // the new id is filled in
+
+    Note *found = Note_find(db, 1);
+    CHECK(found != NULL);
+    CHECK(found && found->stars == 5);
+    CHECK_STR(found ? found->title : NULL, "First");
+    CHECK(found && found->body == NULL);  // never set: stays empty (SQL NULL)
+
+    // Saving again updates the same row instead of adding one.
+    text_set(&found->title, "First, edited");
+    text_set(&found->body, "now with text");
+    CHECK(Note_save(db, found) == 0);
+    CHECK(found->id == 1);
+    Note *again = Note_find(db, 1);
+    CHECK_STR(again ? again->title : NULL, "First, edited");
+    CHECK_STR(again ? again->body : NULL, "now with text");
+    Rows *count = db_select(db, "SELECT count(*) AS n FROM notes");
+    CHECK_STR(rows_get(count, 0, "n"), "1");
+    rows_free(count);
+
+    // Columns the model doesn't list keep their database defaults.
+    Rows *created = db_select(db, "SELECT created_at FROM notes WHERE id = 1");
+    CHECK(rows_get(created, 0, "created_at") && atoll(rows_get(created, 0, "created_at")) > 0);
+    rows_free(created);
+
+    CHECK(Note_find(db, 99) == NULL);
+    Note_free(again);
+    Note_free(found);
+    Note_free(note);
+    Note_free(NULL);
+    db_close(db);
+}
+
+static void models_list_and_filter(void) {
+    Db *db = model_db();
+    const char *titles[] = {"b", "a", "c"};
+    for (int i = 0; i < 3; i++) {
+        Note *note = Note_new();
+        note->stars = i + 1;
+        text_set(&note->title, titles[i]);
+        Note_save(db, note);
+        Note_free(note);
+    }
+
+    NoteList all = Note_all(db);
+    CHECK(all.count == 3);
+    CHECK(all.count == 3 && all.items[0].id == 1 && all.items[2].id == 3);  // oldest first
+    Note_free_list(&all);
+    CHECK(all.items == NULL && all.count == 0);
+
+    NoteList good = model_where(Note, db, "stars >= ? ORDER BY title", "2");
+    CHECK(good.count == 2);
+    CHECK_STR(good.count == 2 ? good.items[0].title : NULL, "a");
+    CHECK_STR(good.count == 2 ? good.items[1].title : NULL, "c");
+    Note_free_list(&good);
+
+    NoteList none = model_where(Note, db, "title = ?", "x' OR '1'='1");  // treated as plain text
+    CHECK(none.count == 0);
+    Note_free_list(&none);
+
+    quiet_begin();
+    NoteList broken = model_where(Note, db, "no_such_column = ?", "1");
+    quiet_end();
+    CHECK(broken.count == 0 && broken.items == NULL);
+    Note_free_list(&broken);
+    db_close(db);
+}
+
+static void models_delete(void) {
+    Db *db = model_db();
+    Note *note = Note_new();
+    text_set(&note->title, "short-lived");
+    Note_save(db, note);
+    CHECK(Note_delete(db, note) == 0);
+    CHECK(Note_find(db, note->id) == NULL);
+    CHECK(Note_delete(db, note) == -1);  // already gone
+
+    // Updating a row that no longer exists fails instead of silently doing nothing.
+    text_set(&note->title, "ghost");
+    CHECK(Note_save(db, note) == -1);
+    Note_free(note);
+    db_close(db);
+}
+
+static void text_set_copies(void) {
+    char typed[] = "typed";
+    char *field = NULL;
+    text_set(&field, typed);
+    typed[0] = 'X';  // changing the original doesn't change the field
+    CHECK_STR(field, "typed");
+    text_set(&field, NULL);
+    CHECK(field == NULL);
+}
+
 // ---- Step 7: login --------------------------------------------------------------
 
 static void passwords_hash_and_check(void) {
@@ -556,6 +669,12 @@ int main(void) {
     printf("Database\n");
     RUN(database_reads_and_writes);
     RUN(migrations_run_once);
+
+    printf("Models\n");
+    RUN(models_save_and_find);
+    RUN(models_list_and_filter);
+    RUN(models_delete);
+    RUN(text_set_copies);
 
     printf("Login\n");
     RUN(passwords_hash_and_check);
