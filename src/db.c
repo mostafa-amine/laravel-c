@@ -1,4 +1,4 @@
-#include "cradle.h"
+#include "laravel_c.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -12,7 +12,7 @@ const char DB_END[] = "";
 Db *db_open(const char *path) {
     sqlite3 *db = NULL;
     if (sqlite3_open(path, &db) != SQLITE_OK) {
-        fprintf(stderr, "cradle: can't open database %s: %s\n", path, sqlite3_errmsg(db));
+        fprintf(stderr, "laravel-c: can't open database %s: %s\n", path, sqlite3_errmsg(db));
         exit(1);
     }
     sqlite3_busy_timeout(db, 5000);
@@ -32,14 +32,14 @@ long long db_last_id(Db *db) {
 static sqlite3_stmt *prepare(Db *db, const char *sql, const char *args[]) {
     sqlite3_stmt *stmt = NULL;
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
-        fprintf(stderr, "cradle: SQL error: %s\n  in: %s\n", sqlite3_errmsg(db), sql);
+        fprintf(stderr, "laravel-c: SQL error: %s\n  in: %s\n", sqlite3_errmsg(db), sql);
         return NULL;
     }
     int given = 0;
     while (args[given] != DB_END) given++;
     int wanted = sqlite3_bind_parameter_count(stmt);
     if (given != wanted) {
-        fprintf(stderr, "cradle: SQL wants %d values but got %d\n  in: %s\n", wanted, given, sql);
+        fprintf(stderr, "laravel-c: SQL wants %d values but got %d\n  in: %s\n", wanted, given, sql);
         sqlite3_finalize(stmt);
         return NULL;
     }
@@ -82,7 +82,7 @@ Rows *db_select_args(Db *db, const char *sql, const char *args[]) {
         rows->count++;
     }
     if (rc != SQLITE_DONE) {
-        fprintf(stderr, "cradle: SQL error: %s\n  in: %s\n", sqlite3_errmsg(db), sql);
+        fprintf(stderr, "laravel-c: SQL error: %s\n  in: %s\n", sqlite3_errmsg(db), sql);
         sqlite3_finalize(stmt);
         rows_free(rows);
         return NULL;
@@ -98,7 +98,7 @@ long long db_run_args(Db *db, const char *sql, const char *args[]) {
     while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {}
     sqlite3_finalize(stmt);
     if (rc != SQLITE_DONE) {
-        fprintf(stderr, "cradle: SQL error: %s\n  in: %s\n", sqlite3_errmsg(db), sql);
+        fprintf(stderr, "laravel-c: SQL error: %s\n  in: %s\n", sqlite3_errmsg(db), sql);
         return -1;
     }
     return sqlite3_changes64(db);
@@ -147,7 +147,7 @@ int db_migrate(Db *db, const char *dir) {
     struct dirent **entries = NULL;
     int count = scandir(dir, &entries, is_sql, alphasort);
     if (count < 0) {
-        fprintf(stderr, "cradle: can't read migrations folder %s\n", dir);
+        fprintf(stderr, "laravel-c: can't read migrations folder %s\n", dir);
         return -1;
     }
 
@@ -168,7 +168,7 @@ int db_migrate(Db *db, const char *dir) {
                     || sqlite3_exec(db, sql, NULL, NULL, &error) != SQLITE_OK
                     || db_run(db, "INSERT INTO migrations (name) VALUES (?)", name) < 0
                     || sqlite3_exec(db, "COMMIT", NULL, NULL, &error) != SQLITE_OK) {
-                    fprintf(stderr, "cradle: migration %s failed: %s\n", name,
+                    fprintf(stderr, "laravel-c: migration %s failed: %s\n", name,
                             error ? error : "can't read the file");
                     sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
                     result = -1;

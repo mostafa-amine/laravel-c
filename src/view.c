@@ -1,4 +1,4 @@
-#include "cradle.h"
+#include "laravel_c.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -79,7 +79,7 @@ static void render_text(Buf *out, ViewState *state, const char *text, int depth)
                 if (showing(state)) {
                     const char *value = lookup(state, start, (size_t)(end - start));
                     if (!value)
-                        fprintf(stderr, "cradle: view value \"%.*s\" was not given\n",
+                        fprintf(stderr, "laravel-c: view value \"%.*s\" was not given\n",
                                 (int)(end - start), start);
                     else if (raw)
                         buf_write(out, value);
@@ -105,7 +105,7 @@ static void render_text(Buf *out, ViewState *state, const char *text, int depth)
             }
             if (strncmp(at, "@if", 3) == 0 && (after = directive_arg(at + 3, &arg, &len))) {
                 if (state->if_depth == MAX_IF_DEPTH) {
-                    fprintf(stderr, "cradle: @if nested too deep\n");
+                    fprintf(stderr, "laravel-c: @if nested too deep\n");
                     state->failed = 1;
                     return;
                 }
@@ -137,12 +137,12 @@ static void render_text(Buf *out, ViewState *state, const char *text, int depth)
 
 static void render_file(Buf *out, ViewState *state, const char *name, int depth) {
     if (depth > MAX_DEPTH) {
-        fprintf(stderr, "cradle: @include goes too deep at \"%s\"\n", name);
+        fprintf(stderr, "laravel-c: @include goes too deep at \"%s\"\n", name);
         state->failed = 1;
         return;
     }
     if (strstr(name, "..")) {
-        fprintf(stderr, "cradle: view name \"%s\" may not contain ..\n", name);
+        fprintf(stderr, "laravel-c: view name \"%s\" may not contain ..\n", name);
         state->failed = 1;
         return;
     }
@@ -150,7 +150,7 @@ static void render_file(Buf *out, ViewState *state, const char *name, int depth)
     snprintf(path, sizeof path, "views/%s.html", name);
     char *text = read_file(path);
     if (!text) {
-        fprintf(stderr, "cradle: view \"%s\" not found\n", path);
+        fprintf(stderr, "laravel-c: view \"%s\" not found\n", path);
         state->failed = 1;
         return;
     }
@@ -171,7 +171,7 @@ void view(Response *res, const char *name, ...) {
 
     Buf out = {0};
     render_file(&out, &state, name, 0);
-    if (state.if_depth != 0) fprintf(stderr, "cradle: view \"%s\" has an @if without @endif\n", name);
+    if (state.if_depth != 0) fprintf(stderr, "laravel-c: view \"%s\" has an @if without @endif\n", name);
 
     if (state.failed) {
         buf_free(&out);

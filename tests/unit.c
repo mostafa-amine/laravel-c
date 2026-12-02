@@ -1,4 +1,4 @@
-// Unit tests for the cradle framework. Run with `make test` (from the tests/ folder,
+// Unit tests for the Laravel C framework. Run with `make test` (from the tests/ folder,
 // so views resolve to tests/views).
 #include <fcntl.h>
 #include <stdlib.h>
@@ -8,7 +8,7 @@
 #include <unistd.h>
 
 #include "check.h"
-#include "cradle.h"
+#include "laravel_c.h"
 
 // ---- Helpers ---------------------------------------------------------------
 
@@ -16,7 +16,7 @@
 static int parse(const char *text, Request *req) {
     *req = (Request){0};
     req->raw = strdup(text);
-    return cradle_parse_request(req->raw, strlen(text), req);
+    return lc_parse_request(req->raw, strlen(text), req);
 }
 
 // Sends `text` through the router and returns the response. Caller frees both.
@@ -126,14 +126,14 @@ static void refuses_broken_requests(void) {
 
 static void reads_content_length(void) {
     const char *a = "POST / HTTP/1.1\r\ncontent-length: 12\r\n\r\n";
-    CHECK(cradle_content_length(a, strlen(a)) == 12);
+    CHECK(lc_content_length(a, strlen(a)) == 12);
     const char *b = "GET / HTTP/1.1\r\n\r\n";
-    CHECK(cradle_content_length(b, strlen(b)) == 0);
+    CHECK(lc_content_length(b, strlen(b)) == 0);
     const char *c = "POST / HTTP/1.1\r\nContent-Length: -5\r\n\r\n";
-    CHECK(cradle_content_length(c, strlen(c)) == -1);
+    CHECK(lc_content_length(c, strlen(c)) == -1);
     const char *d = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
-    CHECK(cradle_content_length(d, strlen(d)) == -1);
-    CHECK(cradle_head_length("GET / HTTP/1.1\r\n", 16) == 0);
+    CHECK(lc_content_length(d, strlen(d)) == -1);
+    CHECK(lc_head_length("GET / HTTP/1.1\r\n", 16) == 0);
 }
 
 // ---- Step 2: routes and middleware ------------------------------------------
@@ -384,7 +384,7 @@ static void write_file(const char *path, const char *text) {
 }
 
 static void migrations_run_once(void) {
-    char dir[] = "/tmp/cradle-migrations-XXXXXX";
+    char dir[] = "/tmp/laravel-c-migrations-XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     char path[256];
     snprintf(path, sizeof path, "%s/001_a.sql", dir);
@@ -425,7 +425,7 @@ static void migrations_run_once(void) {
 // ---- Step 7: login --------------------------------------------------------------
 
 static void passwords_hash_and_check(void) {
-    char a[CRADLE_HASH_SIZE], b[CRADLE_HASH_SIZE];
+    char a[LC_HASH_SIZE], b[LC_HASH_SIZE];
     CHECK(auth_hash_password("correct horse", a) == 0);
     CHECK(auth_hash_password("correct horse", b) == 0);
     CHECK(strncmp(a, "$y$", 3) == 0);
@@ -449,14 +449,14 @@ static void do_logout(Request *req, Response *res) { auth_logout(req, res); }
 // Pulls the session id out of a Set-Cookie header. Empty when not found.
 static void session_from(const Response *res, char out[65]) {
     out[0] = '\0';
-    const char *at = res->headers.data ? strstr(res->headers.data, "cradle_session=") : NULL;
-    if (at) snprintf(out, 65, "%.64s", at + strlen("cradle_session="));
+    const char *at = res->headers.data ? strstr(res->headers.data, "laravel_c_session=") : NULL;
+    if (at) snprintf(out, 65, "%.64s", at + strlen("laravel_c_session="));
 }
 
 static void request_with_session(Router *router, const char *line, const char *session,
                                  Request *req, Response *res) {
     char text[512];
-    snprintf(text, sizeof text, "%s HTTP/1.1\r\nCookie: cradle_session=%s\r\n\r\n", line, session);
+    snprintf(text, sizeof text, "%s HTTP/1.1\r\nCookie: laravel_c_session=%s\r\n\r\n", line, session);
     send(router, text, req, res);
 }
 
@@ -516,7 +516,7 @@ static void sessions_log_people_in_and_out(void) {
 
     // Logging out ends the session on the server, not just in the browser.
     request_with_session(router, "POST /logout", second, &req, &res);
-    CHECK_HAS(res.headers.data, "cradle_session=; Path=/; Max-Age=0");
+    CHECK_HAS(res.headers.data, "laravel_c_session=; Path=/; Max-Age=0");
     done(&req, &res);
     request_with_session(router, "GET /me", second, &req, &res);
     CHECK_STR(res.body.data, "user 0");

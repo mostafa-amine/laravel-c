@@ -1,4 +1,4 @@
-#include "cradle.h"
+#include "laravel_c.h"
 
 #include <crypt.h>
 #include <stdio.h>
@@ -6,7 +6,7 @@
 #include <string.h>
 #include <sys/random.h>
 
-#define SESSION_COOKIE "cradle_session"
+#define SESSION_COOKIE "laravel_c_session"
 #define SESSION_SECONDS (60 * 60 * 24 * 30)  // 30 days
 
 static Db *auth_db;
@@ -23,14 +23,14 @@ void auth_init(Db *db) {
 
 // ---- Passwords (yescrypt, the same kind Linux uses for its own logins) ------
 
-int auth_hash_password(const char *password, char out[CRADLE_HASH_SIZE]) {
+int auth_hash_password(const char *password, char out[LC_HASH_SIZE]) {
     char salt[CRYPT_GENSALT_OUTPUT_SIZE];
     if (!crypt_gensalt_rn("$y$", 0, NULL, 0, salt, sizeof salt)) return -1;
 
     struct crypt_data *data = calloc(1, sizeof *data);
     if (!data) return -1;
     const char *hash = crypt_r(password, salt, data);
-    int ok = hash && hash[0] != '*' && strlen(hash) < CRADLE_HASH_SIZE;
+    int ok = hash && hash[0] != '*' && strlen(hash) < LC_HASH_SIZE;
     if (ok) strcpy(out, hash);
     free(data);
     return ok ? 0 : -1;

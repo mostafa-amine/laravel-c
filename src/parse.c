@@ -1,5 +1,5 @@
 // Turns the raw text of a request into a Request.
-#include "cradle.h"
+#include "laravel_c.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -16,7 +16,7 @@ static char *trim_spaces(char *text) {
 static void parse_fields(Request *req, char *text) {
     char *save = NULL;
     for (char *part = strtok_r(text, "&", &save); part; part = strtok_r(NULL, "&", &save)) {
-        if (req->field_count == CRADLE_MAX_FIELDS) return;
+        if (req->field_count == LC_MAX_FIELDS) return;
         char *eq = strchr(part, '=');
         char *value = "";
         if (eq) { *eq = '\0'; value = eq + 1; }
@@ -30,7 +30,7 @@ static void parse_fields(Request *req, char *text) {
 static void parse_cookies(Request *req, char *text) {
     char *save = NULL;
     for (char *part = strtok_r(text, ";", &save); part; part = strtok_r(NULL, ";", &save)) {
-        if (req->cookie_count == CRADLE_MAX_COOKIES) return;
+        if (req->cookie_count == LC_MAX_COOKIES) return;
         char *eq = strchr(part, '=');
         if (!eq) continue;
         *eq = '\0';
@@ -38,12 +38,12 @@ static void parse_cookies(Request *req, char *text) {
     }
 }
 
-size_t cradle_head_length(const char *raw, size_t len) {
+size_t lc_head_length(const char *raw, size_t len) {
     const char *end = memmem(raw, len, "\r\n\r\n", 4);
     return end ? (size_t)(end - raw) + 4 : 0;
 }
 
-long long cradle_content_length(const char *raw, size_t head_len) {
+long long lc_content_length(const char *raw, size_t head_len) {
     const char *line = raw;
     const char *end = raw + head_len;
     while (line < end) {
@@ -60,8 +60,8 @@ long long cradle_content_length(const char *raw, size_t head_len) {
     return 0;
 }
 
-int cradle_parse_request(char *raw, size_t len, Request *req) {
-    size_t head_len = cradle_head_length(raw, len);
+int lc_parse_request(char *raw, size_t len, Request *req) {
+    size_t head_len = lc_head_length(raw, len);
     if (head_len == 0) return -1;
     raw[head_len - 2] = '\0';  // end the head at the blank line
 
@@ -90,7 +90,7 @@ int cradle_parse_request(char *raw, size_t len, Request *req) {
         if (!colon) return -1;
         *colon = '\0';
         char *value = trim_spaces(colon + 1);
-        if (req->header_count < CRADLE_MAX_HEADERS) req->headers[req->header_count++] = (Pair){h, value};
+        if (req->header_count < LC_MAX_HEADERS) req->headers[req->header_count++] = (Pair){h, value};
         if (strcasecmp(h, "Cookie") == 0) cookie_header = value;
         if (strcasecmp(h, "Content-Type") == 0) content_type = value;
     }

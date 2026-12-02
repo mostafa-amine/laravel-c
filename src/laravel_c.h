@@ -1,15 +1,15 @@
-// cradle: a small Laravel-style web framework in C.
-#ifndef CRADLE_H
-#define CRADLE_H
+// Laravel C: a small Laravel-style web framework in C.
+#ifndef LARAVEL_C_H
+#define LARAVEL_C_H
 
 #include <stddef.h>
 
-#define CRADLE_MAX_PARAMS     8
-#define CRADLE_MAX_SEGMENTS   16
-#define CRADLE_MAX_MIDDLEWARE 8
-#define CRADLE_MAX_HEADERS    48
-#define CRADLE_MAX_FIELDS     64
-#define CRADLE_MAX_COOKIES    24
+#define LC_MAX_PARAMS     8
+#define LC_MAX_SEGMENTS   16
+#define LC_MAX_MIDDLEWARE 8
+#define LC_MAX_HEADERS    48
+#define LC_MAX_FIELDS     64
+#define LC_MAX_COOKIES    24
 
 // ---- Text buffer -----------------------------------------------------------
 
@@ -39,10 +39,10 @@ typedef struct {
     size_t body_len;
     long long user_id;  // the logged-in user, or 0 for a guest (set by auth_session)
 
-    Pair params[CRADLE_MAX_PARAMS];    int param_count;   // from the route: {id}
-    Pair headers[CRADLE_MAX_HEADERS];  int header_count;
-    Pair fields[CRADLE_MAX_FIELDS];    int field_count;   // query string + form body
-    Pair cookies[CRADLE_MAX_COOKIES];  int cookie_count;
+    Pair params[LC_MAX_PARAMS];    int param_count;   // from the route: {id}
+    Pair headers[LC_MAX_HEADERS];  int header_count;
+    Pair fields[LC_MAX_FIELDS];    int field_count;   // query string + form body
+    Pair cookies[LC_MAX_COOKIES];  int cookie_count;
 
     char *raw;          // the whole request as received; the pairs point into it
     char segbuf[1024];  // decoded path segments; params point into it
@@ -141,12 +141,12 @@ extern const char DB_END[];  // marks the end of the values; you don't pass it y
 
 // ---- Login -----------------------------------------------------------------
 
-#define CRADLE_HASH_SIZE 128
+#define LC_HASH_SIZE 128
 
 void auth_init(Db *db);  // creates the sessions table
 
 // Turns a password into a safe-to-store hash. Returns 0 on success.
-int auth_hash_password(const char *password, char out[CRADLE_HASH_SIZE]);
+int auth_hash_password(const char *password, char out[LC_HASH_SIZE]);
 int auth_check_password(const char *password, const char *hash);  // 1 when it matches
 
 void auth_login(Request *req, Response *res, long long user_id);
@@ -159,14 +159,14 @@ void auth_required(Request *req, Response *res, Next *next);
 
 // ---- Server ----------------------------------------------------------------
 
-int cradle_serve(Router *router, int port);
+int lc_serve(Router *router, int port);
 
 // Used inside the framework; apps don't need these.
 void res_init(Response *res);
 void res_free(Response *res);
 void url_decode(char *text, int plus_is_space);  // decodes %20 (and '+' in forms) in place
-int cradle_parse_request(char *raw, size_t len, Request *req);  // 0 when valid
-size_t cradle_head_length(const char *raw, size_t len);        // 0 until the head is complete
-long long cradle_content_length(const char *raw, size_t head_len);  // -1 when not usable
+int lc_parse_request(char *raw, size_t len, Request *req);  // 0 when valid
+size_t lc_head_length(const char *raw, size_t len);        // 0 until the head is complete
+long long lc_content_length(const char *raw, size_t head_len);  // -1 when not usable
 
 #endif

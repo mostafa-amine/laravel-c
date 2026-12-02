@@ -1,4 +1,4 @@
-# cradle
+# Laravel C
 
 A just-for-fun, Laravel-style web framework written in C.
 
@@ -17,7 +17,7 @@ Everything is built with the crash checker (AddressSanitizer) switched on.
 
 ## Layout
 
-- `src/` — the framework (`cradle.h` is everything an app uses)
+- `src/` — the framework (`laravel_c.h` is everything an app uses)
 - `app/` — the example app: pages, middleware and routes
 - `views/` — the example app's page templates
 - `database/migrations/` — the example app's tables, run in name order at startup

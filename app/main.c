@@ -1,9 +1,9 @@
-// Example app: a tiny blog with accounts, built on cradle.
+// Example app: a tiny blog with accounts, built on Laravel C.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "cradle.h"
+#include "laravel_c.h"
 
 static Db *db;
 
@@ -124,7 +124,7 @@ static void register_user(Request *req, Response *res) {
     rows_free(taken);
     if (exists) { register_error(res, "That email already has an account.", name, email); return; }
 
-    char hash[CRADLE_HASH_SIZE];
+    char hash[LC_HASH_SIZE];
     if (auth_hash_password(password, hash) != 0 ||
         db_run(db, "INSERT INTO users (name, email, password) VALUES (?, ?, ?)", name, email, hash) < 0) {
         res->status = 500;
@@ -176,8 +176,8 @@ static void log_requests(Request *req, Response *res, Next *next) {
 // ---- Routes ----------------------------------------------------------------
 
 int main(void) {
-    const char *db_path = getenv("CRADLE_DB") ? getenv("CRADLE_DB") : "app.db";
-    int port = getenv("CRADLE_PORT") ? atoi(getenv("CRADLE_PORT")) : 8080;
+    const char *db_path = getenv("LARAVEL_C_DB") ? getenv("LARAVEL_C_DB") : "app.db";
+    int port = getenv("LARAVEL_C_PORT") ? atoi(getenv("LARAVEL_C_PORT")) : 8080;
 
     db = db_open(db_path);
     if (db_migrate(db, "database/migrations") != 0) return 1;
@@ -198,7 +198,7 @@ int main(void) {
     route_use(router_post(router, "/posts", create_post), auth_required);
     router_get(router, "/posts/{id}", show_post);
 
-    int result = cradle_serve(router, port);
+    int result = lc_serve(router, port);
     router_free(router);
     db_close(db);
     return result;

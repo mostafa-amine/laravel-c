@@ -1,4 +1,4 @@
-#include "cradle.h"
+#include "laravel_c.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,18 +12,18 @@ typedef struct {
 struct Route {
     char method[8];
     char *pattern;     // owned copy; segment texts point into it
-    Segment segs[CRADLE_MAX_SEGMENTS];
+    Segment segs[LC_MAX_SEGMENTS];
     int seg_count;
     int min_segs;      // fewer than seg_count when the last parameter is optional
     Handler handler;
-    Middleware mw[CRADLE_MAX_MIDDLEWARE];
+    Middleware mw[LC_MAX_MIDDLEWARE];
     int mw_count;
     Route *next;
 };
 
 struct Router {
     Route *first, *last;
-    Middleware mw[CRADLE_MAX_MIDDLEWARE];
+    Middleware mw[LC_MAX_MIDDLEWARE];
     int mw_count;
 };
 
@@ -37,7 +37,7 @@ struct Next {
 
 // Mistakes in route setup stop the app at startup, never mid-request.
 static void setup_error(const char *pattern, const char *problem) {
-    fprintf(stderr, "cradle: route \"%s\": %s\n", pattern, problem);
+    fprintf(stderr, "laravel-c: route \"%s\": %s\n", pattern, problem);
     exit(1);
 }
 
@@ -73,7 +73,7 @@ Route *router_add(Router *router, const char *method, const char *pattern, Handl
     for (char *part = strtok_r(route->pattern, "/", &save); part;
          part = strtok_r(NULL, "/", &save)) {
         if (optional_seen) setup_error(pattern, "only the last parameter may be optional");
-        if (route->seg_count == CRADLE_MAX_SEGMENTS) setup_error(pattern, "too many segments");
+        if (route->seg_count == LC_MAX_SEGMENTS) setup_error(pattern, "too many segments");
 
         Segment *seg = &route->segs[route->seg_count];
         size_t len = strlen(part);
@@ -110,15 +110,15 @@ Route *router_post(Router *router, const char *pattern, Handler handler) {
 }
 
 void router_use(Router *router, Middleware mw) {
-    if (router->mw_count == CRADLE_MAX_MIDDLEWARE) {
-        fprintf(stderr, "cradle: too many global middleware\n");
+    if (router->mw_count == LC_MAX_MIDDLEWARE) {
+        fprintf(stderr, "laravel-c: too many global middleware\n");
         exit(1);
     }
     router->mw[router->mw_count++] = mw;
 }
 
 Route *route_use(Route *route, Middleware mw) {
-    if (route->mw_count == CRADLE_MAX_MIDDLEWARE) setup_error(route->pattern, "too many middleware");
+    if (route->mw_count == LC_MAX_MIDDLEWARE) setup_error(route->pattern, "too many middleware");
     route->mw[route->mw_count++] = mw;
     return route;
 }
@@ -133,7 +133,7 @@ static int route_matches(const Route *route, Request *req, char **parts, int cou
         const Segment *seg = &route->segs[i];
         if (!seg->is_param) {
             if (strcmp(seg->text, parts[i]) != 0) return 0;
-        } else if (req->param_count < CRADLE_MAX_PARAMS) {
+        } else if (req->param_count < LC_MAX_PARAMS) {
             req->params[req->param_count++] = (Pair){seg->text, parts[i]};
         }
     }
@@ -166,10 +166,10 @@ void next_run(Next *next, Request *req, Response *res) {
 void router_dispatch(Router *router, Request *req, Response *res) {
     // Split the path into segments once; param values point into segbuf.
     snprintf(req->segbuf, sizeof req->segbuf, "%s", req->path);
-    char *parts[CRADLE_MAX_SEGMENTS + 1];
+    char *parts[LC_MAX_SEGMENTS + 1];
     int count = 0;
     char *save = NULL;
-    for (char *part = strtok_r(req->segbuf, "/", &save); part && count <= CRADLE_MAX_SEGMENTS;
+    for (char *part = strtok_r(req->segbuf, "/", &save); part && count <= LC_MAX_SEGMENTS;
          part = strtok_r(NULL, "/", &save)) {
         url_decode(part, 0);  // "/posts/hello%20world" gives the param "hello world"
         parts[count++] = part;

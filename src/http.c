@@ -1,4 +1,4 @@
-#include "cradle.h"
+#include "laravel_c.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -148,7 +148,7 @@ static int unsafe_header(const char *text) {
 
 void res_header(Response *res, const char *name, const char *value) {
     if (unsafe_header(name) || unsafe_header(value)) {
-        fprintf(stderr, "cradle: header \"%s\" dropped: it contains a line break\n", name);
+        fprintf(stderr, "laravel-c: header \"%s\" dropped: it contains a line break\n", name);
         return;
     }
     buf_printf(&res->headers, "%s: %s\r\n", name, value);
@@ -161,7 +161,7 @@ void res_redirect(Response *res, const char *url) {
 
 void res_cookie(Response *res, const char *name, const char *value, int max_age) {
     if (strpbrk(name, "=;, \r\n") || strpbrk(value, ";, \r\n")) {
-        fprintf(stderr, "cradle: cookie \"%s\" dropped: it contains ; , space or a line break\n", name);
+        fprintf(stderr, "laravel-c: cookie \"%s\" dropped: it contains ; , space or a line break\n", name);
         return;
     }
     char line[1024];

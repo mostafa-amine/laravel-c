@@ -5,10 +5,10 @@ LDLIBS   = -lcrypt -lm
 SQLITE_FLAGS = -O2 -DSQLITE_THREADSAFE=0 -DSQLITE_DQS=0 -DSQLITE_OMIT_LOAD_EXTENSION
 
 FRAMEWORK = $(wildcard src/*.c)
-HEADERS   = src/cradle.h
+HEADERS   = src/laravel_c.h
 SQLITE    = build/sqlite3.o
 
-cradle: $(FRAMEWORK) $(wildcard app/*.c) $(HEADERS) $(SQLITE)
+laravel-c: $(FRAMEWORK) $(wildcard app/*.c) $(HEADERS) $(SQLITE)
 	$(CC) $(CFLAGS) -o $@ $(FRAMEWORK) $(wildcard app/*.c) $(SQLITE) $(LDLIBS)
 
 build/sqlite3.o: vendor/sqlite/sqlite3.c
@@ -18,14 +18,14 @@ build/sqlite3.o: vendor/sqlite/sqlite3.c
 build/unit-tests: $(FRAMEWORK) tests/unit.c tests/check.h $(HEADERS) $(SQLITE)
 	$(CC) $(CFLAGS) -o $@ $(FRAMEWORK) tests/unit.c $(SQLITE) $(LDLIBS)
 
-run: cradle
-	./cradle
+run: laravel-c
+	./laravel-c
 
-test: build/unit-tests cradle
+test: build/unit-tests laravel-c
 	cd tests && ../build/unit-tests
 	tests/app.sh
 
 clean:
-	rm -rf cradle build
+	rm -rf laravel-c build
 
 .PHONY: run test clean

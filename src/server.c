@@ -1,4 +1,4 @@
-#include "cradle.h"
+#include "laravel_c.h"
 
 #include <arpa/inet.h>
 #include <signal.h>
@@ -43,9 +43,9 @@ static int read_request(int fd, Buf *buf) {
     size_t head_len = 0, total = 0;
     for (;;) {
         if (head_len == 0 && buf->len > 0) {
-            head_len = cradle_head_length(buf->data, buf->len);
+            head_len = lc_head_length(buf->data, buf->len);
             if (head_len) {
-                long long body = cradle_content_length(buf->data, head_len);
+                long long body = lc_content_length(buf->data, head_len);
                 if (body < 0) return 400;
                 if (body > MAX_BODY) return 413;
                 total = head_len + (size_t)body;
@@ -82,7 +82,7 @@ static void handle_client(Router *router, int client) {
     res_init(&res);
 
     int error = read_request(client, &raw);
-    if (error == 0 && cradle_parse_request(raw.data, raw.len, &req) != 0) error = 400;
+    if (error == 0 && lc_parse_request(raw.data, raw.len, &req) != 0) error = 400;
 
     if (error) {
         if (raw.len == 0) { buf_free(&raw); return; }  // connection closed without a request
@@ -98,7 +98,7 @@ static void handle_client(Router *router, int client) {
     buf_free(&raw);
 }
 
-int cradle_serve(Router *router, int port) {
+int lc_serve(Router *router, int port) {
     signal(SIGPIPE, SIG_IGN);  // a browser closing early must not kill the server
 
     int server = socket(AF_INET, SOCK_STREAM, 0);

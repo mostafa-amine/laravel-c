@@ -10,7 +10,7 @@ LOG="$TMP/server.log"
 BASE="http://localhost:$PORT"
 passed=0 failed=0
 
-CRADLE_DB="$TMP/test.db" CRADLE_PORT=$PORT ./cradle > "$LOG" 2>&1 &
+LARAVEL_C_DB="$TMP/test.db" LARAVEL_C_PORT=$PORT ./laravel-c > "$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; wait $SERVER 2>/dev/null; rm -rf "$TMP"' EXIT
 
