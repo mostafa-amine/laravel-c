@@ -1,0 +1,8 @@
+@include(partials/header)
+<h1>Posts</h1>
+@if(posts)
+  {!! posts !!}
+@else
+  <p class="muted">No posts yet.</p>
+@endif
+@include(partials/footer)

@@ -1,0 +1,6 @@
+cradle
+build/
+*.o
+*.db
+*.db-wal
+*.db-shm

@@ -1,0 +1,9 @@
+@include(partials/header)
+<h1>New post</h1>
+@if(error)<p class="error">{{ error }}</p>@endif
+<form method="post" action="/posts">
+  <label>Title <input name="title" value="{{ old_title }}"></label>
+  <label>Text <textarea name="body" rows="6">{{ old_body }}</textarea></label>
+  <button>Publish</button>
+</form>
+@include(partials/footer)

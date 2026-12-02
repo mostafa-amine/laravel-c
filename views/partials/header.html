@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ title }} · cradle</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  nav { display: flex; gap: 1rem; align-items: center; border-bottom: 1px solid #ddd; padding-bottom: .75rem; margin-bottom: 1.5rem; }
+  nav .spacer { flex: 1; }
+  form.inline { display: inline; }
+  label { display: block; margin-top: .75rem; }
+  input, textarea { width: 100%; padding: .4rem; font: inherit; box-sizing: border-box; }
+  button { margin-top: 1rem; padding: .4rem 1rem; font: inherit; }
+  .error { color: #b00020; }
+  .post { margin-bottom: 1.25rem; }
+  .muted { color: #777; font-size: .9rem; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/">cradle</a>
+  <span class="spacer"></span>
+  @if(user_name)
+    <span>{{ user_name }}</span>
+    <a href="/posts/new">New post</a>
+    <form class="inline" method="post" action="/logout"><button style="margin:0">Log out</button></form>
+  @else
+    <a href="/login">Log in</a>
+    <a href="/register">Register</a>
+  @endif
+</nav>

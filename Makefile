@@ -1,0 +1,31 @@
+CC      ?= cc
+CFLAGS   = -std=gnu23 -Wall -Wextra -g -fsanitize=address,undefined -Isrc -Ivendor/sqlite
+LDLIBS   = -lcrypt -lm
+# SQLite is big and well tested: build it once, fast, without the crash checker.
+SQLITE_FLAGS = -O2 -DSQLITE_THREADSAFE=0 -DSQLITE_DQS=0 -DSQLITE_OMIT_LOAD_EXTENSION
+
+FRAMEWORK = $(wildcard src/*.c)
+HEADERS   = src/cradle.h
+SQLITE    = build/sqlite3.o
+
+cradle: $(FRAMEWORK) $(wildcard app/*.c) $(HEADERS) $(SQLITE)
+	$(CC) $(CFLAGS) -o $@ $(FRAMEWORK) $(wildcard app/*.c) $(SQLITE) $(LDLIBS)
+
+build/sqlite3.o: vendor/sqlite/sqlite3.c
+	@mkdir -p build
+	$(CC) $(SQLITE_FLAGS) -c -o $@ $<
+
+build/unit-tests: $(FRAMEWORK) tests/unit.c tests/check.h $(HEADERS) $(SQLITE)
+	$(CC) $(CFLAGS) -o $@ $(FRAMEWORK) tests/unit.c $(SQLITE) $(LDLIBS)
+
+run: cradle
+	./cradle
+
+test: build/unit-tests cradle
+	cd tests && ../build/unit-tests
+	tests/app.sh
+
+clean:
+	rm -rf cradle build
+
+.PHONY: run test clean
